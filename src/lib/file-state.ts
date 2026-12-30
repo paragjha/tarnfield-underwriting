@@ -28,7 +28,7 @@ export type FieldState = {
   state: "missing" | "conflict" | "agreed" | "confirmed"; problem: string | null; confirmation: Confirmation | null;
 };
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|llc|co|corp|ltd|company)\b/g, "").replace(/\s+/g, " ").trim();
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|incorporated|llc|l l c|co|corp|corporation|ltd|limited|company)\b/g, "").replace(/\s+/g, " ").trim();
 export const sha = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
 
 const COUNTS = "no one two three four five six seven eight nine ten".split(" ");
