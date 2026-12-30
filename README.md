@@ -54,7 +54,7 @@ When an agent fails, nothing it wrote is used. The assistant can retry, or enter
 
 ```
 Browser -> Next.js server actions -> workflow.ts (who may do what, and when)
-                                        |-> agents.ts -> Claude, through Vercel AI Gateway
+                                        |-> agents.ts -> the model, through Vercel AI Gateway
                                         |-> rules.ts, evidence.ts, file-state.ts (plain code)
                                         '-> Postgres (append-only record)
 ```
@@ -74,9 +74,13 @@ Browser -> Next.js server actions -> workflow.ts (who may do what, and when)
 
 **Why a small agent loop instead of a framework.** The tools are narrow, and every call has to land in the audit record. The loop is about 60 lines and can be read in one sitting.
 
+## Which model it runs on
+
+The live demo uses DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), and every completed agent run so far used it. The code defaults to Claude Opus 5.6, which needs paid AI Gateway credit and **has not been tested here**. Each run saves its model name and prompt version, and Agent activity shows both.
+
 ## Run it
 
-You need Node 24 or later, a Postgres database and a Vercel project with paid AI Gateway credit. The free tier does not include the model used here.
+You need Node 24 or later, a Postgres database and a Vercel project with AI Gateway credit. Free credit covers DeepSeek but not Claude Opus, so without paid credit add `AGENT_MODEL=deepseek/deepseek-v4.1-flash` to `.env.local`.
 
 ```bash
 npm install
@@ -97,7 +101,7 @@ npm run case -- northline D3=1900000   # again, after changing one cell
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `AGENT_MODEL` | `anthropic/claude-opus-5.6` | Model used by both agents |
+| `AGENT_MODEL` | `anthropic/claude-opus-5.6` | Model used by both agents. The live demo sets it to DeepSeek |
 | `RUNS_PER_VISITOR` | 40 | Agent runs for each demo copy |
 | `RUNS_PER_DAY` | 200 | Agent runs for the whole demo |
 
