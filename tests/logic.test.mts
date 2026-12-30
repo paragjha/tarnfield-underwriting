@@ -12,7 +12,13 @@ const load = (p: string, kind: string) => parseDocument(kind, readFileSync(`samp
 test("reads amounts and dates in the forms brokers use", () => {
   assert.deepEqual(amountsIn("The $5.4M schedule, $1,000,000 and 250k"), [5_400_000, 1_000_000, 250_000]);
   assert.deepEqual(datesIn("03/01/2027, March 1, 2027 and 2027-03-01"), ["2027-03-01", "2027-03-01", "2027-03-01"]);
-  assert.deepEqual(datesIn("eff. 3/1/27, or March 1st, 2027"), ["2027-03-01", "2027-03-01"]);
+  for (const s of ["eff. 3/1/27", "March 1st, 2027", "3-1-2027", "1 March 2027", "the 1st of March, 2027", "2027-03-01"]) {
+    assert.deepEqual(datesIn(s), ["2027-03-01"], s);
+    const email = { kind: "text" as const, pages: [`Cover from ${s} please`] };
+    assert.equal(checkFact(fact({ field: "effective_date", value: "2027-03-01", page: 1, excerpt: `Cover from ${s}` }), email), null, s);
+    assert.equal(unrecorded(email, "cover_note", []).length, 1, s);
+  }
+  assert.deepEqual(datesIn("Unit 12-5-B, phone 555-12-5000, 2 may apply"), []);
 });
 
 test("a name or start date nobody recorded is pointed out", () => {
