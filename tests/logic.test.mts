@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { amountsIn, checkFact, datesIn, parseDocument, unreadRows, unsupportedAmounts, type FactInput } from "../src/lib/evidence";
+import { amountsIn, checkFact, datesIn, parseDocument, unreadRows, unrecorded, unsupportedAmounts, type FactInput } from "../src/lib/evidence";
 import { fileState, type Confirmation, type Doc, type Fact } from "../src/lib/file-state";
 import { workingHours, workingHoursAgo } from "../src/lib/format";
 import { evaluateRules } from "../src/lib/rules";
@@ -12,6 +12,30 @@ const load = (p: string, kind: string) => parseDocument(kind, readFileSync(`samp
 test("reads amounts and dates in the forms brokers use", () => {
   assert.deepEqual(amountsIn("The $5.4M schedule, $1,000,000 and 250k"), [5_400_000, 1_000_000, 250_000]);
   assert.deepEqual(datesIn("03/01/2027, March 1, 2027 and 2027-03-01"), ["2027-03-01", "2027-03-01", "2027-03-01"]);
+  for (const s of ["eff. 3/1/27", "March 1st, 2027", "3-1-2027", "1 March 2027", "the 1st of March, 2027", "2027-03-01"]) {
+    assert.deepEqual(datesIn(s), ["2027-03-01"], s);
+    const email = { kind: "text" as const, pages: [`Cover from ${s} please`] };
+    assert.equal(checkFact(fact({ field: "effective_date", value: "2027-03-01", page: 1, excerpt: `Cover from ${s}` }), email), null, s);
+    assert.equal(unrecorded(email, "cover_note", []).length, 1, s);
+  }
+  assert.deepEqual(datesIn("Unit 12-5-B, phone 555-12-5000, 2 may apply"), []);
+});
+
+test("a name or start date nobody recorded is pointed out", () => {
+  const page = (text: string) => ({ kind: "text" as const, pages: [text] });
+  const email = page("Cover must start on 02/15/2027.");
+  assert.match(unrecorded(email, "cover_note", [{ field: "clarification", value: "Cover must start on 02/15/2027." }])[0], /2027-02-15/);
+  assert.deepEqual(unrecorded(email, "cover_note", [{ field: "effective_date", value: "2027-02-15" }]), []);
+  assert.match(unrecorded(page("Cover from March\n1, 2027"), "application", [{ field: "insured_name", value: "A" }])[0], /2027-03-01/, "a date can wrap onto the next line");
+  const losses = page("Insured: Oakridge Property Holdings LLC\nPeriod 01/01/2022 to 12/01/2026");
+  assert.match(unrecorded(losses, "loss_run", [{ field: "loss_history", value: "No claims" }]).join(), /^has no insured_name recorded/);
+  assert.deepEqual(unrecorded(losses, "loss_run", [{ field: "insured_name", value: "Oakridge Property Holdings LLC" }]), []);
+});
+
+test("a loss run for another company is a conflict, but another spelling of the same one is not", () => {
+  const named = (value: string) => get(fileState(docs, [...facts, f("n", "loss", "insured_name", value)], []), "insured_name").state;
+  assert.equal(named("Oakridge Property Holdings LLC"), "conflict");
+  for (const same of ["NORTHLINE OFFICE SUPPLY INCORPORATED", "Northline Office Supply, L.L.C."]) assert.equal(named(same), "agreed", same);
 });
 
 test("a fact is refused unless its source really says it", async () => {

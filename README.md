@@ -80,24 +80,26 @@ The live demo uses DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), and eve
 
 ## How often it reads files correctly
 
-`npm run measure -- 3` scores the agents on 20 invented submissions that are separate from the five demo files. They include conflicts, missing papers, a scan, a loss run for another company and an instruction hidden in an application. The right answers were written before the agents saw the files. Result on 30 December 2026, with DeepSeek V4.1 Flash:
+`npm run measure -- 3` scores the agents on 28 invented submissions that are separate from the five demo files. They include conflicts, missing papers, a scan, loss runs for another company and an instruction hidden in an application. The right answers were written before the agents saw the files.
 
-| Measure | Result |
-| --- | --- |
-| Files fully right on all three reads | 17 of 20 |
-| Reads fully right | 54 of 60 |
-| Insured value, liability limit, claims and type of business | 60 of 60 each |
-| Reads wrongly shown as ready to quote, out of those that needed a question, referral or decline | 5 of 36 |
+The first score, on 20 files, found a real fault. The agent often left out a different company name on a loss run, or a different start date in the broker's email, so the app had nothing to compare and suggested a quote. Eight more files were written before the fix, to see whether the fault was wider and whether the fix worked beyond the files that exposed it. Three of the eight are clean files that should not be flagged.
 
-What it got wrong:
+Results with DeepSeek V4.1 Flash, three reads of each file, 30 and 31 December 2026:
 
-- **A loss run for a different company** was missed on all three reads. The agent did not record the other name, so nothing was flagged.
-- **A start date in the email that differed from the application** was missed on two of three reads. The agent did not record the email's date as a start date.
-- **A clean file from a shop selling sealed fireworks** got an unneeded question about loss history on one read.
+| Measure | First 20, before | First 20, after | New 8, before | New 8, after |
+| --- | --- | --- | --- | --- |
+| Files fully right on all three reads | 17 of 20 | 20 of 20 | 3 of 8 | 8 of 8 |
+| Reads fully right | 54 of 60 | 60 of 60 | 12 of 24 | 24 of 24 |
+| Reads wrongly shown as ready to quote, out of those that needed a question, referral or decline | 5 of 36 | 0 of 36 | 10 of 15 | 0 of 15 |
 
-Neither of the first two is fixed yet. Until they are, compare the insured name and start date across the documents by hand.
+The agent is now told to record every company name and requested start it reads. Code then looks for dates, and for loss runs and applications with no company name recorded, and asks the agent to look again. It asks once, so this lowers the risk and does not remove it.
 
-Three reads of the same file show consistency. They are not three separate files, so treat this as a check on 20 files. The wording of briefs and broker messages is not scored. An earlier run is not counted, because its email subjects gave the agents hints.
+A perfect score on these files does not mean the agents are always right:
+
+- One author wrote the files, the answers and the fix. They are shorter and tidier than real broker documents.
+- Three reads of one file show consistency. They are not three separate files.
+- The wording of briefs and broker messages is not scored.
+- An earlier run is not counted, because its email subjects gave the agents hints.
 
 ## Run it
 
@@ -116,7 +118,7 @@ npm test                               # rules, evidence and workflow, with no n
 npm run test:hosted                    # locking against your real database
 npm run case -- northline              # both agents on the real model
 npm run case -- northline D3=1900000   # again, after changing one cell
-npm run measure -- 3                   # score 20 invented files, three reads each
+npm run measure -- 3                   # score 28 invented files, three reads each
 ```
 
 `npm test` uses a scripted model double so it can force failures. The product never uses it.
@@ -158,6 +160,7 @@ npm run measure -- 3                   # score 20 invented files, three reads ea
 
 - **Accuracy on real files is not measured.** The score above comes from invented files that are shorter and tidier than real broker documents.
 - **No time saving is claimed.** The product measures time to first response and time to underwriter readiness separately, so Tarnfield can compare them with its own baseline.
+- A start date written without a year, such as "May 1", is not read. Company names are compared without endings such as Inc. and LLC, so two companies that differ only in that ending look the same.
 - A cited source proves the words are on the page. It does not prove the agent understood them, which is why a person confirms each field.
 - `npm audit` reports issues in packages that `exceljs` depends on. Review or replace it before using real broker files.
 - Demo copies are not deleted automatically. A production version needs a retention policy.

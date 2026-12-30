@@ -1,14 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { pool, rows, tx } from "./db";
-import { checkFact, amountsIn, FACT_FIELDS, parseDocument, unreadRows, unsupportedAmounts, type FactInput, type Parsed } from "./evidence";
+import { checkFact, amountsIn, FACT_FIELDS, parseDocument, unreadRows, unrecorded, unsupportedAmounts, type FactInput, type Parsed } from "./evidence";
 import { usd } from "./format";
 import { person } from "./people";
 import { evaluateRules, OPERATIONS, RULESET, type OperationsClass } from "./rules";
 import { event, loadCore, type Submission } from "./store";
 
 export const MODEL = process.env.AGENT_MODEL ?? "anthropic/claude-opus-5.6";
-export const PROMPT_VERSION = "2026-12-30.3";
+export const PROMPT_VERSION = "2026-12-31.1";
 export const STANDARD_LIMIT = 5_000_000;
 const RUN_BUDGET_MS = 140_000;
 
@@ -34,12 +34,13 @@ Read every page and every sheet you are given, then record facts, then call fini
 How to record facts:
 - Record what each document says separately, even when documents disagree. Never pick a winner or merge two values.
 - excerpt is copied word for word from the page, long enough to show the value in context. For spreadsheets it is the cell text, with the sheet name and cell address filled in.
-- insured_name: the applicant's legal name. effective_date: the requested start, value as YYYY-MM-DD.
+- insured_name: the company to be insured, as each document names it. Record it from every document that names one, above all the loss run, even when it is not the applicant. Never the broker or the insurer.
+- effective_date: the requested start, value as YYYY-MM-DD. Record it from every document that gives one, including a date the broker says cover must start on. Not a signature, lease, claim or expiry date.
 - operations: what the business physically does, taken from the description of operations. value repeats the excerpt.
 - stated_total_value: a total insured value written in a document. location_value: one per location row in a schedule, label is the address and city. Never add numbers up yourself.
 - liability_limit: the per occurrence amount only.
 - loss_history: from a carrier's loss run, or a statement about past losses. value says how many claims and the period covered. loss: one per claim, amount is the incurred figure, label is the date and description.
-- clarification: when a broker message explains or corrects another document, value is the explanation in their words. If the message also states a total value, record that as stated_total_value too.
+- clarification: when a broker message explains or corrects another document, value is the explanation in their words. If the message also states a total value or a requested start, record that as stated_total_value or effective_date too.
 - If something is not there, do not record it. Never infer zero losses from silence or from a page you cannot read.
 
 Refused facts come back with the reason. Fix the reference and record that fact again, or leave it out.
@@ -206,6 +207,7 @@ async function intake(runId: string, sub: Submission, client: Client) {
         const doubts = todo.flatMap((d) => {
           const mine = accepted.filter((f) => f.document_id === d.id), p = parsed.get(d.id)!, t = typed.find((x) => x.document_id === d.id)!;
           return [
+            ...(t.unreadable_reason ? [] : unrecorded(p, t.type, mine).map((x) => `${d.name} ${x}`)),
             ...unreadRows(p, mine.filter((f) => f.field === "location_value")).map((r) => `${d.name} ${r} was not recorded.`),
             ...(t.type === "loss_run" && !t.unreadable_reason && !mine.some((f) => f.field === "loss_history") ? [`${d.name} is a loss run but no loss_history was recorded.`] : []),
           ];

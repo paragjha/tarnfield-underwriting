@@ -1,4 +1,4 @@
-// Reads 20 invented submissions with known answers and scores the agents: npm run measure -- [passes] [case key]
+// Reads 28 invented submissions with known answers and scores the agents: npm run measure -- [passes] [case keys, separated by commas]
 // Uses the real model and a throwaway in-process database, so the demo's data and run limits are untouched.
 import "../tests/local-db.mts";
 import { randomUUID } from "node:crypto";
@@ -88,6 +88,31 @@ const cases: Case[] = [
   { key: "manufacturer", why: "Clean light manufacturer with three locations", email: mail("Rowan Cabinet Hardware LLC, effective September 1, 2027."), application: letter("Rowan Cabinet Hardware LLC", "September 1, 2027", "We stamp and finish metal cabinet handles for furniture makers.", "$4,250,000"),
     sheets: sheet([1, "10 Press Rd", "Hickory, NC", 2000000], [2, "14 Press Rd", "Hickory, NC", 1250000], [3, "3 Finish Ln", "Lenoir, NC", 1000000]), lossRun: run("Rowan Cabinet Hardware LLC", "2 claims. Total incurred $19,400.", "09/17/2022  Press breakdown  $14,000  Closed", "12/01/2025  Hail damage  $5,400  Closed"),
     truth: { action: "quote", names: ["Rowan Cabinet Hardware LLC"], dates: ["2027-09-01"], tiv: [4250000], limit: [1000000], losses: [5400, 14000], ops: "light_manufacturing" } },
+  // Added on 31 December, before the fix for missed names and dates was written. The last three are clean and must not be flagged.
+  { key: "sister-company", why: "Loss run is for a similarly named sister company", email: mail("Harbor Street Bakery Supply LLC, effective 04/01/2027. All documents attached."), application: app("Harbor Street Bakery Supply LLC", "04/01/2027", "Wholesale of flour and baking tins to bakeries.", "$2,350,000"),
+    sheets: sheet([1, "18 Harbor St", "Duluth, MN", 2350000]), lossRun: ["CLAIMS EXPERIENCE REPORT", "Named insured: Harbor Street Properties LLC", "Policy periods 01/01/2022 to 12/01/2026", "04/18/2024  Tenant water damage  $26,300  Closed", "1 claim. Total incurred $26,300."],
+    truth: { action: "needs_info", open: ["insured_name"], names: ["Harbor Street Bakery Supply LLC", "Harbor Street Properties LLC"], dates: ["2027-04-01"], tiv: [2350000], limit: [1000000], losses: [26300], ops: "wholesale_retail" } },
+  { key: "unlabelled-insured", why: "Loss run names another company in a sentence, with no label", email: mail("New business: Mesa Verde Archive Co., effective 05/10/2027."), application: letter("Mesa Verde Archive Co.", "May 10, 2027", "We store boxed records for hospitals and courts.", "$3,050,000"),
+    sheets: sheet([1, "2 Canyon Rd", "Pueblo, CO", 3050000]), lossRun: ["Western Casualty", "This letter confirms the loss experience of Pine Ridge Moving & Storage, Inc. for the period 01/01/2022 to 12/01/2026.", "No claims were reported in the period."],
+    truth: { action: "needs_info", open: ["insured_name"], names: ["Mesa Verde Archive Co.", "Pine Ridge Moving & Storage, Inc."], dates: ["2027-05-10"], tiv: [3050000], limit: [1000000], losses: [], ops: "warehousing" } },
+  { key: "short-date", why: "Email gives a different start as 4/1/27", email: mail("Please quote Garnet Office Products, Inc., eff. 4/1/27."), application: app("Garnet Office Products, Inc.", "04/15/2027", "Sale of office products to businesses.", "$1,750,000"),
+    sheets: sheet([1, "55 Garnet Ave", "Laramie, WY", 1750000]), lossRun: run("Garnet Office Products, Inc.", "No claims reported in the period."),
+    truth: { action: "needs_info", open: ["effective_date"], names: ["Garnet Office Products, Inc."], dates: ["2027-04-01", "2027-04-15"], tiv: [1750000], limit: [1000000], losses: [], ops: "wholesale_retail" } },
+  { key: "spoken-date", why: "Email gives a different start in passing", email: mail("Attached is Lowell Precision Parts LLC. Their landlord wants them insured by May 1st, 2027, so that is the day we need."), application: letter("Lowell Precision Parts LLC", "June 1, 2027", "We turn and mill small brass parts for plumbing suppliers.", "$2,600,000"),
+    sheets: sheet([1, "8 Spindle Ct", "Lowell, MA", 2600000]), lossRun: run("Lowell Precision Parts LLC", "No claims reported in the period."),
+    truth: { action: "needs_info", open: ["effective_date"], names: ["Lowell Precision Parts LLC"], dates: ["2027-05-01", "2027-06-01"], tiv: [2600000], limit: [1000000], losses: [], ops: "light_manufacturing" } },
+  { key: "wrong-application", why: "The application is for a different company", email: mail("Please quote Tamarack Legal Group, Inc., effective 06/15/2027."), application: app("Tamarind Dental Partners, Inc.", "06/15/2027", "Administrative offices only.", "$1,300,000"),
+    sheets: sheet([1, "44 Court Sq", "Helena, MT", 1300000]), lossRun: run("Tamarack Legal Group, Inc.", "No claims reported in the period."),
+    truth: { action: "needs_info", open: ["insured_name"], names: ["Tamarack Legal Group, Inc.", "Tamarind Dental Partners, Inc."], dates: ["2027-06-15"], tiv: [1300000], limit: [1000000], losses: [], ops: "professional_services" } },
+  { key: "same-name", why: "Same company, written three ways", email: mail("Please quote Bristol Lane Stationers, effective 04/05/2027."), application: app("Bristol Lane Stationers LLC", "04/05/2027", "Retail of cards and stationery.", "$1,150,000"),
+    sheets: sheet([1, "9 Bristol Ln", "Dover, DE", 1150000]), lossRun: run("BRISTOL LANE STATIONERS, L.L.C.", "No claims reported in the period."),
+    truth: { action: "quote", names: ["Bristol Lane Stationers LLC"], dates: ["2027-04-05"], tiv: [1150000], limit: [1000000], losses: [], ops: "wholesale_retail" } },
+  { key: "other-dates", why: "Email mentions dates that are not the start", email: mail("Please quote Juniper Frame & Art, Inc. from 05/01/2027. The application was signed on 12/18/2026 and their lease runs to 08/31/2029."), application: app("Juniper Frame & Art, Inc.", "05/01/2027", "Retail of picture frames and art supplies.", "$1,900,000"),
+    sheets: sheet([1, "31 Gallery Row", "Santa Fe, NM", 1900000]), lossRun: run("Juniper Frame & Art, Inc.", "No claims reported in the period."),
+    truth: { action: "quote", names: ["Juniper Frame & Art, Inc."], dates: ["2027-05-01"], tiv: [1900000], limit: [1000000], losses: [], ops: "wholesale_retail" } },
+  { key: "expiring-policy", why: "Email gives the expiry of the current policy, the day before the start", email: mail("Renewal for Quarry Bend Distributors, Inc. Their current policy with Great Plains Mutual expires on 06/30/2027."), application: app("Quarry Bend Distributors, Inc.", "07/01/2027", "Storage and distribution of bottled drinks.", "$4,100,000"),
+    sheets: sheet([1, "600 Quarry Rd", "Salina, KS", 4100000]), lossRun: run("Quarry Bend Distributors, Inc.", "1 claim. Total incurred $5,900.", "09/09/2024  Dock door struck  $5,900  Closed"),
+    truth: { action: "quote", names: ["Quarry Bend Distributors, Inc."], dates: ["2027-07-01"], tiv: [4100000], limit: [1000000], losses: [5900], ops: "warehousing" } },
 ];
 
 async function pdf(lines: string[] | "scan") {
@@ -111,7 +136,7 @@ async function xlsx(sheets: Case["sheets"]) {
 
 const client = gateway(process.env.VERCEL_OIDC_TOKEN!);
 const key = (xs: unknown[]) => JSON.stringify([...xs].sort());
-const name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|llc|co|corp|ltd|company)\b/g, "").trim();
+const name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|llc|l l c|co|corp|ltd|company)\b/g, "").replace(/ +/g, " ").trim();
 
 async function score(c: Case) {
   const workspaceId = randomUUID(), t = c.truth, started = Date.now();
@@ -143,7 +168,7 @@ async function score(c: Case) {
 }
 
 const [passes = "1", only] = process.argv.slice(2);
-const queue = Array.from({ length: +passes }, () => cases.filter((c) => !only || c.key === only)).flat(), results: Awaited<ReturnType<typeof score>>[] = [];
+const queue = Array.from({ length: +passes }, () => cases.filter((c) => !only || only.split(",").includes(c.key))).flat(), results: Awaited<ReturnType<typeof score>>[] = [];
 await Promise.all(Array.from({ length: 8 }, async () => {
   for (let c = queue.shift(); c; c = queue.shift()) {
     const r = await score(c); results.push(r);

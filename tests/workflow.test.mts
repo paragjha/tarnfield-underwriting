@@ -32,7 +32,8 @@ function facts(d: { document_id: string; name: string }, x: { insured: string; o
     f({ field: "operations", value: x.ops, page: 1, excerpt: x.ops }), f({ field: "stated_total_value", value: "tiv", amount: x.tiv, page: 2, excerpt: "$" + x.tiv.toLocaleString("en-US") }),
     f({ field: "liability_limit", value: "1M", amount: 1_000_000, page: 2, excerpt: "$1,000,000 each occurrence" })];
   if (d.name === "values.xlsx") return x.locs.map((amount, i) => f({ field: "location_value", value: "v", amount, label: `Location ${i + 1}`, sheet: "Locations", cell: `D${i + 2}`, excerpt: String(amount) }));
-  if (d.name === "loss-run.pdf") return [f({ field: "loss_history", value: "1 claim", page: 1, excerpt: "1 claim reported in the period" })];
+  if (d.name === "broker-email.txt") return [f({ field: "effective_date", value: "2027-03-01", page: 1, excerpt: "March 1, 2027" })];
+  if (d.name === "loss-run.pdf") return [f({ field: "insured_name", value: x.insured, page: 1, excerpt: x.insured }), f({ field: "loss_history", value: "1 claim", page: 1, excerpt: "1 claim reported in the period" })];
   if (d.name.startsWith("broker-reply")) return [f({ field: "stated_total_value", value: "5.4M", amount: 5_400_000, page: 1, excerpt: "The $5.4M schedule is current" })];
   return [];
 }
