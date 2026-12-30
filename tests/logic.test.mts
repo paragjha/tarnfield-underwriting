@@ -20,6 +20,7 @@ test("a name or start date nobody recorded is pointed out", () => {
   const email = page("Cover must start on 02/15/2027.");
   assert.match(unrecorded(email, "cover_note", [{ field: "clarification", value: "Cover must start on 02/15/2027." }])[0], /2027-02-15/);
   assert.deepEqual(unrecorded(email, "cover_note", [{ field: "effective_date", value: "2027-02-15" }]), []);
+  assert.match(unrecorded(page("Cover from March\n1, 2027"), "application", [{ field: "insured_name", value: "A" }])[0], /2027-03-01/, "a date can wrap onto the next line");
   const losses = page("Insured: Oakridge Property Holdings LLC\nPeriod 01/01/2022 to 12/01/2026");
   assert.match(unrecorded(losses, "loss_run", [{ field: "loss_history", value: "No claims" }]).join(), /^has no insured_name recorded/);
   assert.deepEqual(unrecorded(losses, "loss_run", [{ field: "insured_name", value: "Oakridge Property Holdings LLC" }]), []);

@@ -81,7 +81,7 @@ export function checkFact(f: FactInput, doc: Parsed): string | null {
   if (squash(f.excerpt).length < 4) return "The excerpt is too short to check.";
   if (!squash(page).includes(squash(f.excerpt))) return `Page ${f.page} does not contain that excerpt word for word.`;
   if (needsAmount && !amountsIn(f.excerpt).includes(f.amount!)) return `The excerpt does not contain the amount ${f.amount}.`;
-  if (f.field === "effective_date" && !datesIn(f.excerpt).includes(f.value)) return `The excerpt does not contain the date ${f.value} (use YYYY-MM-DD).`;
+  if (f.field === "effective_date" && !datesIn(squash(f.excerpt)).includes(f.value)) return `The excerpt does not contain the date ${f.value} (use YYYY-MM-DD).`;
   if (f.field === "insured_name" && !squash(f.excerpt).includes(squash(f.value))) return "The excerpt does not contain that name.";
   return null;
 }
@@ -104,7 +104,7 @@ export function unrecorded(doc: Parsed, type: string, recorded: { field: string;
   if (doc.kind !== "text") return [];
   const has = (field: string, value?: string) => recorded.some((r) => r.field === field && (value === undefined || r.value === value));
   // Loss runs are full of claim and policy dates. None of them is a requested start.
-  const dates = type === "loss_run" ? [] : [...new Set(datesIn(doc.pages.join("\n")))].filter((d) => !has("effective_date", d));
+  const dates = type === "loss_run" ? [] : [...new Set(datesIn(squash(doc.pages.join(" "))))].filter((d) => !has("effective_date", d));
   return [
     ...((type === "loss_run" || type === "application") && !has("insured_name") ? ["has no insured_name recorded. Record the company it names, even if that is not the applicant."] : []),
     ...dates.map((d) => `mentions ${d}, which is not recorded. If it is a requested start, record it as effective_date. If it is any other date, leave it out.`),
