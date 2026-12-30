@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { amountsIn, datesIn } from "./evidence";
 import { usd } from "./format";
 
 // Everything here is plain code over recorded facts. No model output decides what conflicts or what is missing.
@@ -30,6 +31,26 @@ export type FieldState = {
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|llc|co|corp|ltd|company)\b/g, "").replace(/\s+/g, " ").trim();
 export const sha = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
 
+const COUNTS = "no one two three four five six seven eight nine ten".split(" ");
+/** What a loss statement commits to. claims is null when it gives no count, and undefined when it mentions losses in a way this cannot read. */
+function lossClaim(text: string) {
+  const m = text.match(/\b(\d+|zero|no|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z]+\s+)?(?:claims?|loss(?:es)?)\b(?!\s+(?:runs?|history))/i);
+  const word = m?.[1].toLowerCase();
+  return {
+    claims: word ? (word === "zero" ? 0 : COUNTS.includes(word) ? COUNTS.indexOf(word) : Number(word)) : /claim|loss(?!\s+(run|history))/i.test(text) ? undefined : null,
+    dates: [...datesIn(text), ...(text.match(/\b(?:19|20)\d\d\b/g) ?? [])],
+    money: (text.match(/\$\s?[\d.,]+(?:\s*(?:million|mm|m|thousand|k)\b)?/gi) ?? []).map((x) => amountsIn(x)[0]),
+  };
+}
+/** Two statements from one loss run agree unless their counts, dates or dollars clash. Anything unreadable goes to a person. */
+function sameLosses(a: string, b: string) {
+  if (norm(a) === norm(b)) return true;
+  const x = lossClaim(a), y = lossClaim(b);
+  if (x.claims === undefined || y.claims === undefined) return false;
+  const nested = <T>(p: T[], q: T[]) => p.every((v) => q.includes(v)) || q.every((v) => p.includes(v));
+  return (x.claims === null || y.claims === null || x.claims === y.claims) && nested(x.dates, y.dates) && nested(x.money, y.money);
+}
+
 export function fileState(docs: Doc[], facts: Fact[], confirmations: Confirmation[]) {
   const docOf = new Map(docs.map((d) => [d.id, d]));
   const live = facts.filter((f) => docOf.has(f.documentId));
@@ -52,7 +73,14 @@ export function fileState(docs: Doc[], facts: Fact[], confirmations: Confirmatio
       }
     } else if (key === "loss_history") {
       // Only a loss run counts. A broker or an applicant saying "no losses" is a claim, not evidence.
-      for (const f of live.filter((f) => f.field === "loss_history" && docOf.get(f.documentId)!.type === "loss_run")) add(f.value, null, [f]);
+      const said: Fact[][] = [];
+      for (const f of live.filter((f) => f.field === "loss_history" && docOf.get(f.documentId)!.type === "loss_run")) {
+        const same = said.find((g) => g.every((x) => x.documentId === f.documentId && sameLosses(x.value, f.value)));
+        if (same) same.push(f); else said.push([f]);
+      }
+      // Show the statement that gives a count, and the fuller one if several do.
+      const detail = (f: Fact) => (lossClaim(f.value).claims != null ? 1e6 : 0) + f.value.length;
+      for (const g of said) add(g.reduce((a, b) => (detail(b) > detail(a) ? b : a)).value, null, g);
     } else {
       for (const f of live.filter((f) => f.field === key)) add(f.amount !== null ? usd(f.amount) : f.value, f.amount, [f]);
     }
