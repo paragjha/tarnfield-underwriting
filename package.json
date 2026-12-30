@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "samples": "tsx scripts/make-samples.mts",
     "migrate": "tsx --env-file=.env.local scripts/migrate.mts",
-    "case": "tsx --env-file=.env.local scripts/run-case.mts"
+    "case": "tsx --env-file=.env.local scripts/run-case.mts",
+    "measure": "tsx --env-file=.env.local scripts/measure.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
