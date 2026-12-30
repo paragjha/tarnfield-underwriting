@@ -8,7 +8,7 @@ import { evaluateRules, OPERATIONS, RULESET, type OperationsClass } from "./rule
 import { event, loadCore, type Submission } from "./store";
 
 export const MODEL = process.env.AGENT_MODEL ?? "anthropic/claude-opus-5.6";
-export const PROMPT_VERSION = "2026-12-30.1";
+export const PROMPT_VERSION = "2026-12-30.2";
 export const STANDARD_LIMIT = 5_000_000;
 const RUN_BUDGET_MS = 140_000;
 
@@ -52,8 +52,8 @@ Work in this order:
 1. get_file.
 2. classify_operations, judging by what the business physically does and not by the label it or the broker uses. Use not_in_guide if no class fits.
 3. evaluate_rules. This is Tarnfield's guide, run in code. Your suggested action must be the one it returns.
-4. If the action is needs_info, draft_broker_request: one message that asks for everything outstanding at once. Address the broker by first name, name the exact documents and figures that disagree, and ask one clear question per gap. Sign off as Tarnfield Underwriting. Do not hint at a decision or a price.
-5. submit_brief for someone with one minute. The headline is the single thing they most need to know. The summary is two or three sentences. Points cite the fact ids that support them. Uncertainties list what the evidence leaves open and that a careful underwriter would want to know, or nothing if there is nothing.
+4. If the action is needs_info, draft_broker_request: one message that asks for everything outstanding at once. Address the broker by first name, name the exact documents and figures that disagree, and ask one clear question per gap. When documents disagree, ask which one is current. Never imply that one of them is right. Sign off as Tarnfield Underwriting. Do not hint at a decision or a price.
+5. submit_brief for someone with one minute. The headline is the single thing they most need to know. The summary is two or three sentences. Write about what the guide suggests. Never write as if the file has been declined, approved or referred, because a person decides that. Points cite the fact ids that support them. Uncertainties list what the evidence leaves open and that a careful underwriter would want to know, or nothing if there is nothing.
 
 Only use dollar figures that appear in the file.
 
