@@ -72,10 +72,13 @@ test("one loss run worded two ways is not a conflict, but different claims are",
   const split = losses("Period covered 01/01/2022 to 12/15/2026", "One claim reported in the period. Total incurred $18,400.");
   assert.equal(split.state, "agreed");
   assert.match(split.candidates[0].value, /^One claim/, "the count is what a person confirms");
+  assert.equal(losses("1 claim reported", "Total incurred $18,400").state, "agreed");
   for (const differ of [
     ["1 claim reported", "2 claims reported"], ["1 claim", "12 claims, 01/01/2022"], ["No claims in 2023", "1 claim in 2023"],
     ["1 claim in 2022", "1 claim in 2023"], ["1 claim", "1 claim in 2022", "1 claim in 2023"], ["1 claim, $18,400", "1 claim, $20,000"],
-    ["1 claim", "Claims: 2"], ["1 claim", "@One claim"],
+    ["1 claim", "Claims: 2"], ["1 claim", "@One claim"], ["0 claims reported", "Total incurred $18,400"],
+    ["1 claim", "Three incidents reported"], ["1 claim", "Clean record"],
+    ["0 claims reported in the period, total incurred $0", "No claims in 2023, 1 claim in 2024"],
   ]) assert.equal(losses(...differ).state, "conflict", differ.join(" / "));
 });
 

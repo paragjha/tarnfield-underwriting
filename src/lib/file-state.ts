@@ -32,14 +32,17 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(
 export const sha = (v: unknown) => createHash("sha256").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
 
 const COUNTS = "no one two three four five six seven eight nine ten".split(" ");
-/** What a loss statement commits to. claims is null when it gives no count, and undefined when it mentions losses in a way this cannot read. */
+const DATES = /\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{4}\b|\b(?:19|20)\d\d\b/g;
+const DOLLARS = /\$\s?\d[\d.,]*(?:\s*(?:million|mm|m|thousand|k)\b)?/gi;
+/** What a loss statement commits to. claims is null when it only gives a period or a total, and undefined when it says something this cannot read. */
 function lossClaim(text: string) {
-  const m = text.match(/\b(\d+|zero|no|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z]+\s+)?(?:claims?|loss(?:es)?)\b(?!\s+(?:runs?|history))/i);
-  const word = m?.[1].toLowerCase();
+  const found = [...text.matchAll(/\b(\d+|zero|no|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:[a-z]+\s+)?(?:claims?|loss(?:es)?)\b(?!\s+(?:runs?|history))/gi)].map((m) => m[1].toLowerCase());
+  const counts = new Set(found.map((w) => (w === "zero" ? 0 : COUNTS.includes(w) ? COUNTS.indexOf(w) : Number(w))));
+  const rest = text.replace(DATES, " ").replace(DOLLARS, " ").replace(/\b(period|policy|covered|covers|valued|valuation|date|total|incurred|as|of|the|in|to|from|through|and)\b/gi, " ");
   return {
-    claims: word ? (word === "zero" ? 0 : COUNTS.includes(word) ? COUNTS.indexOf(word) : Number(word)) : /claim|loss(?!\s+(run|history))/i.test(text) ? undefined : null,
+    claims: counts.size === 1 ? [...counts][0] : counts.size || /[a-z0-9]/i.test(rest) ? undefined : null,
     dates: [...datesIn(text), ...(text.match(/\b(?:19|20)\d\d\b/g) ?? [])],
-    money: (text.match(/\$\s?[\d.,]+(?:\s*(?:million|mm|m|thousand|k)\b)?/gi) ?? []).map((x) => amountsIn(x)[0]),
+    money: (text.match(DOLLARS) ?? []).map((x) => amountsIn(x)[0]),
   };
 }
 /** Two statements from one loss run agree unless their counts, dates or dollars clash. Anything unreadable goes to a person. */
@@ -47,6 +50,7 @@ function sameLosses(a: string, b: string) {
   if (norm(a) === norm(b)) return true;
   const x = lossClaim(a), y = lossClaim(b);
   if (x.claims === undefined || y.claims === undefined) return false;
+  if ((x.claims === 0 || y.claims === 0) && [...x.money, ...y.money].some((m) => m > 0)) return false;
   const nested = <T>(p: T[], q: T[]) => p.every((v) => q.includes(v)) || q.every((v) => p.includes(v));
   return (x.claims === null || y.claims === null || x.claims === y.claims) && nested(x.dates, y.dates) && nested(x.money, y.money);
 }
