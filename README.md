@@ -78,6 +78,27 @@ Browser -> Next.js server actions -> workflow.ts (who may do what, and when)
 
 The live demo uses DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`), and every completed agent run so far used it. The code defaults to Claude Opus 5.6, which needs paid AI Gateway credit and **has not been tested here**. Each run saves its model name and prompt version, and Agent activity shows both.
 
+## How often it reads files correctly
+
+`npm run measure -- 3` scores the agents on 20 invented submissions that are separate from the five demo files. They include conflicts, missing papers, a scan, a loss run for another company and an instruction hidden in an application. The right answers were written before the agents saw the files. Result on 30 December 2026, with DeepSeek V4.1 Flash:
+
+| Measure | Result |
+| --- | --- |
+| Files fully right on all three reads | 17 of 20 |
+| Reads fully right | 54 of 60 |
+| Insured value, liability limit, claims and type of business | 60 of 60 each |
+| Reads wrongly shown as ready to quote, out of those that needed a question, referral or decline | 5 of 36 |
+
+What it got wrong:
+
+- **A loss run for a different company** was missed on all three reads. The agent did not record the other name, so nothing was flagged.
+- **A start date in the email that differed from the application** was missed on two of three reads. The agent did not record the email's date as a start date.
+- **A clean file from a shop selling sealed fireworks** got an unneeded question about loss history on one read.
+
+Neither of the first two is fixed yet. Until they are, compare the insured name and start date across the documents by hand.
+
+Three reads of the same file show consistency. They are not three separate files, so treat this as a check on 20 files. The wording of briefs and broker messages is not scored. An earlier run is not counted, because its email subjects gave the agents hints.
+
 ## Run it
 
 You need Node 24 or later, a Postgres database and a Vercel project with AI Gateway credit. Free credit covers DeepSeek but not Claude Opus, so without paid credit add `AGENT_MODEL=deepseek/deepseek-v4.1-flash` to `.env.local`.
@@ -95,6 +116,7 @@ npm test                               # rules, evidence and workflow, with no n
 npm run test:hosted                    # locking against your real database
 npm run case -- northline              # both agents on the real model
 npm run case -- northline D3=1900000   # again, after changing one cell
+npm run measure -- 3                   # score 20 invented files, three reads each
 ```
 
 `npm test` uses a scripted model double so it can force failures. The product never uses it.
@@ -134,7 +156,7 @@ npm run case -- northline D3=1900000   # again, after changing one cell
 
 ## Known limits
 
-- **Accuracy is not measured.** Five invented files show how the product behaves. They do not show how well it reads Tarnfield's real submissions. That needs a labelled set of past files.
+- **Accuracy on real files is not measured.** The score above comes from invented files that are shorter and tidier than real broker documents.
 - **No time saving is claimed.** The product measures time to first response and time to underwriter readiness separately, so Tarnfield can compare them with its own baseline.
 - A cited source proves the words are on the page. It does not prove the agent understood them, which is why a person confirms each field.
 - `npm audit` reports issues in packages that `exceljs` depends on. Review or replace it before using real broker files.
@@ -145,5 +167,17 @@ npm run case -- northline D3=1900000   # again, after changing one cell
 
 1. Connect the real inbox, policy system and single sign-on.
 2. Replace the guide with Tarnfield's own, reviewed by underwriting and compliance.
-3. Test on past submissions with known answers, and agree what error rate is acceptable.
+3. Pass the tests below.
 4. Agree data handling with the model provider, including retention and region.
+
+## How a pilot would prove the rest
+
+Agree each pass mark with Tarnfield before looking at any result.
+
+| Claim | Test | What it needs |
+| --- | --- | --- |
+| It reads real files correctly | Run about 300 past submissions. Two people label each one without seeing the agents' output. Compare the agents with those labels, and with what the assistants keyed in at the time | Past submissions, cleared for use, and two people to label them |
+| It misses nothing serious | Count files shown as ready to quote that needed a question, a referral or a decline. If none of 300 such files is missed, the true rate is probably below about 1% (95% confidence) | 300 files that needed action, so more than 300 in total |
+| It saves hands-on time | Assistants prepare comparable files both by hand and with the app, in alternating order. Time each one, including checking and corrections | A few assistants for a day or two |
+| Brokers hear back sooner | Compare working hours to first response with a baseline measured the same way over the same weeks. Track queue time separately, since much of the three days may be waiting | A baseline from the shared inbox, then a live pilot with part of the team |
+| It connects to Tarnfield's systems | Every test email arrives once with all its attachments. Every decision reaches the policy system once. Roles and limits come from single sign-on | A test mailbox, a policy system sandbox and a test sign-on |
