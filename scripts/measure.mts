@@ -116,7 +116,7 @@ const name = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(
 async function score(c: Case) {
   const workspaceId = randomUUID(), t = c.truth, started = Date.now();
   await ensureWorkspace(workspaceId);
-  const ref = await newSubmission(workspaceId, "mia", { subject: `Case ${c.key}`, broker: "Dana Cole", firm: "Cole & Finch Brokers", email: c.email,
+  const ref = await newSubmission(workspaceId, "mia", { /* The agents read the subject, so it must not hint at the answer. */ subject: "New submission, property and GL", broker: "Dana Cole", firm: "Cole & Finch Brokers", email: c.email,
     files: [{ name: "application.pdf", content: await pdf(c.application) }, { name: "values.xlsx", content: await xlsx(c.sheets) }, ...(c.lossRun ? [{ name: "loss-run.pdf", content: await pdf(c.lossRun) }] : [])] });
   const ctx = async () => ({ workspaceId, actorId: "mia", ref, lock: (await findSubmission(pool(), workspaceId, ref))!.lock });
   await claim(await ctx());
@@ -144,7 +144,7 @@ async function score(c: Case) {
 
 const [passes = "1", only] = process.argv.slice(2);
 const queue = Array.from({ length: +passes }, () => cases.filter((c) => !only || c.key === only)).flat(), results: Awaited<ReturnType<typeof score>>[] = [];
-await Promise.all(Array.from({ length: 5 }, async () => {
+await Promise.all(Array.from({ length: 8 }, async () => {
   for (let c = queue.shift(); c; c = queue.shift()) {
     const r = await score(c); results.push(r);
     const wrong = Object.entries(r.checks).filter(([, [ok]]) => !ok);
@@ -156,6 +156,8 @@ console.log(`\n${MODEL}, prompts ${PROMPT_VERSION}, ${results.length} reads of $
 console.log(`Finished without an error: ${share(done.length, results.length)}`);
 for (const k of Object.keys(results[0].checks)) console.log(`  ${k}: ${share(done.filter((r) => r.checks[k][0]).length, done.length)}`);
 console.log(`Every check right: ${share(done.filter((r) => Object.values(r.checks).every(([ok]) => ok)).length, done.length)}`);
+const files = [...new Set(done.map((r) => r.c.key))], steady = files.filter((k) => done.filter((r) => r.c.key === k).every((r) => Object.values(r.checks).every(([ok]) => ok)));
+console.log(`Files right on every read: ${share(steady.length, files.length)}`);
 console.log(`Wrongly shown as ready to quote: ${share(done.filter((r) => r.unsafe).length, done.filter((r) => r.c.truth.action !== "quote").length)}`);
 const times = done.map((r) => r.seconds).sort((a, b) => a - b);
 console.log(`Agent time per file: median ${times[times.length >> 1]?.toFixed(0)}s, longest ${times.at(-1)?.toFixed(0)}s`);
