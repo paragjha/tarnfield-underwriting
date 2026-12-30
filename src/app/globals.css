@@ -1,32 +1,29 @@
 @import "tailwindcss";
+@import "@heigin/ui/base.css" layer(base);
+@import "@heigin/ui/styles.css" layer(components);
+@import "@heigin/ui/tailwind.css";
 
-@theme {
-  --color-ink: #112d32;
-  --color-body: #3f5a5e;
-  --color-line: #d3dedd;
-  --color-wash: #f1f5f4;
-  --color-brand: #00705c;
-  --color-brand-dark: #005747;
-  --color-mint: #daf1e9;
-  --color-amber: #fff0da;
-  --color-rust: #94470f;
-  --color-rose: #fbe6e3;
-  --color-brick: #a02c1c;
-  --font-sans: "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+:root {
+  --hg-font-family-sans: var(--font-geist), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --hg-font-features: normal; /* the package's defaults are Inter alternates */
+  --hg-color-muted: #696969; /* one step darker, so grey text passes AA on grey rows too */
 }
-body { @apply bg-white font-sans text-[15px] leading-normal text-ink antialiased; }
-:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@theme { --color-cite: #fde68a; }
 
+@layer base {
+  body { font-size: var(--hg-font-size-lg); }
+  label :is(input, select, textarea) { font-weight: 400; }
+  summary { cursor: pointer; }
+  ::file-selector-button { @apply mr-3 h-8 cursor-pointer rounded-md border border-border bg-surface px-3 font-medium shadow-card hover:bg-surface-hover; }
+}
 @layer components {
-  .btn { @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:cursor-default disabled:opacity-60; }
-  .btn-quiet { @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-line bg-white px-4 py-2 font-semibold text-ink hover:border-ink disabled:cursor-default disabled:opacity-60; }
-  .field { @apply w-full rounded-md border border-[#9fb3b2] bg-white px-3 py-2 text-ink placeholder:text-[#64797c]; }
-  .label { @apply mb-1 block text-sm font-semibold; }
-  .link { @apply text-brand underline decoration-brand/40 underline-offset-2 hover:decoration-brand; }
-  .panel { @apply rounded-lg border border-line p-5; }
-  .panel-title { @apply text-lg font-semibold; }
-  .hint { @apply text-sm text-body; }
+  .title { @apply text-page-title-mobile font-medium tracking-tightest text-ink md:text-5xl; }
+  .label { @apply mb-1 block text-label font-medium; }
+  .link { @apply text-info-ink underline decoration-info-ink/30 underline-offset-2 hover:decoration-info-ink; }
+  .panel { @apply rounded-lg border border-border bg-surface p-4 shadow-card md:p-5; }
+  .panel-title { @apply text-xl font-medium tracking-tight; }
+  .hint { @apply text-md text-muted; }
+  .note { @apply rounded-lg border border-border bg-sidebar p-4; }
+  .note-warn { @apply rounded-lg border border-warning/25 bg-warning-soft-bg p-4; }
+  .note-bad { @apply rounded-lg border border-danger/20 bg-danger-soft-bg p-4; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

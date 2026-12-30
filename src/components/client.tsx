@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { Button, NativeSelect, Textarea } from "@heigin/ui";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import type { Result } from "@/app/actions";
 import { switchPerson } from "@/app/actions";
 import { lower } from "@/lib/format";
@@ -16,8 +18,8 @@ export function ActionForm({ action, at, submit, pending: busy = "Saving", quiet
     <form action={run} className={className}>
       {at && <><input type="hidden" name="ref" value={at.ref} /><input type="hidden" name="lock" value={at.lock} /></>}
       {children}
-      <button className={quiet ? "btn-quiet" : "btn"} disabled={pending || disabled}>{pending ? `${busy}...` : submit}</button>
-      <p role="alert" className={state.error ? "mt-2 text-sm font-semibold text-brick" : "hidden"}>{state.error}</p>
+      <Button type="submit" variant={quiet ? "secondary" : "primary"} loading={pending} disabled={disabled}>{pending ? `${busy}...` : submit}</Button>
+      <p role="alert" className={state.error ? "mt-2 text-md font-medium text-danger-ink" : "hidden"}>{state.error}</p>
     </form>
   );
 }
@@ -37,21 +39,21 @@ export function DecisionForm({ action, at, recommendation, quoteBlocked, referOp
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <legend className="sr-only">Your decision</legend>
         {options.map((o) => (
-          <label key={o.id} className={`rounded-md border p-3 ${o.blocked ? "border-line bg-wash" : choice === o.id ? "cursor-pointer border-brand bg-mint" : "cursor-pointer border-[#9fb3b2] hover:border-ink"}`}>
-            <span className="flex items-center gap-2 font-semibold">
-              <input type="radio" name="action" value={o.id} required disabled={!!o.blocked} checked={choice === o.id} onChange={() => setChoice(o.id)} className="accent-brand" />{o.name}
+          <label key={o.id} className={`rounded-md border p-3 ${o.blocked ? "border-border bg-sidebar" : choice === o.id ? "cursor-pointer border-accent bg-accent-soft-bg" : "cursor-pointer border-border-strong hover:border-ink"}`}>
+            <span className="flex items-center gap-2 font-medium">
+              <input type="radio" name="action" value={o.id} required disabled={!!o.blocked} checked={choice === o.id} onChange={() => setChoice(o.id)} className="accent-accent" />{o.name}
             </span>
-            <span className={`mt-1 block text-sm ${o.blocked ? "font-semibold text-rust" : "text-body"}`}>{o.blocked ?? o.text}</span>
+            <span className={`mt-1 block text-md ${o.blocked ? "font-medium text-warning" : "text-muted"}`}>{o.blocked ?? o.text}</span>
           </label>
         ))}
       </fieldset>
       {choice === "refer" && (
         <div className="mt-4"><label className="label" htmlFor="refer_to">Refer to</label>
-          <select id="refer_to" name="refer_to" required defaultValue="" className="field"><option value="" disabled>Choose a person</option>{referOptions.map((p) => <option key={p.id} value={p.id}>{p.name}, {lower(p.title)}</option>)}</select></div>
+          <NativeSelect id="refer_to" name="refer_to" required defaultValue=""><option value="" disabled>Choose a person</option>{referOptions.map((p) => <option key={p.id} value={p.id}>{p.name}, {lower(p.title)}</option>)}</NativeSelect></div>
       )}
       <div className="mt-4"><label className="label" htmlFor="reason">{choice && suggested && choice !== suggested ? "Your reason, including why you disagree with the suggestion" : "Your reason"}</label>
-        <textarea id="reason" name="reason" required minLength={10} rows={3} className="field" /></div>
-      <label className="my-4 flex items-start gap-2"><input type="checkbox" name="confirmed" required className="mt-1 accent-brand" /><span>This is my decision. I have checked the evidence I relied on.</span></label>
+        <Textarea id="reason" name="reason" required minLength={10} rows={3} /></div>
+      <label className="my-4 flex items-start gap-2"><input type="checkbox" name="confirmed" required className="mt-1 accent-accent" /><span>This is my decision. I have checked the evidence I relied on.</span></label>
     </ActionForm>
   );
 }
@@ -59,17 +61,32 @@ export function DecisionForm({ action, at, recommendation, quoteBlocked, referOp
 export function PersonSwitch({ people, current }: { people: { id: string; name: string; title: string }[]; current: string }) {
   return (
     <form action={switchPerson}>
-      <label className="flex items-center gap-2 text-sm"><span className="text-[#b9cfcc]">Working as</span>
-        <select key={current} name="person" defaultValue={current} onChange={(e) => e.currentTarget.form!.requestSubmit()} className="max-w-56 rounded-md border border-[#48666a] bg-ink px-2 py-1.5 font-semibold text-white">
+      <label className="flex items-center gap-2 text-md"><span className="shrink-0 text-muted">Working as</span>
+        <NativeSelect key={current} name="person" defaultValue={current} onChange={(e) => e.currentTarget.form!.requestSubmit()} className="max-w-80">
           {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.title})</option>)}
-        </select>
+        </NativeSelect>
       </label>
     </form>
   );
 }
 
+export function Nav({ links }: { links: { href: string; label: string }[] }) {
+  const path = usePathname();
+  const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/submissions") : path.startsWith(href));
+  return (
+    <nav aria-label="Main" className="flex gap-1">
+      {links.map((l) => <Link key={l.href} href={l.href} aria-current={active(l.href) ? "page" : undefined} className={`rounded-md px-2.5 py-1.5 text-md hover:bg-surface-hover ${active(l.href) ? "bg-accent-soft-bg font-medium" : "text-muted"}`}>{l.label}</Link>)}
+    </nav>
+  );
+}
+
+/** Refreshes while agents work. Waits for each refresh to land, because a new one cancels the last. */
 export function Watch() {
-  const router = useRouter();
-  useEffect(() => { const t = setInterval(() => router.refresh(), 2500); return () => clearInterval(t); }, [router]);
+  const router = useRouter(), [refreshing, start] = useTransition();
+  useEffect(() => {
+    if (refreshing) return;
+    const t = setTimeout(() => start(() => router.refresh()), 2000);
+    return () => clearTimeout(t);
+  }, [refreshing, router]);
   return null;
 }
